@@ -38,7 +38,10 @@ int main(int argc, char** argv) {
   auto olha = [&](V& v) { while (!fecha) { DWORD p; int e = ver(&p); if (e == 1) v.so_outro++; if (e) v.com_vazio++; Sleep(v.passo); } };
   std::thread a([&] { olha(vs[0]); }), b([&] { olha(vs[1]); });
   alvo = jogo; std::thread c([&] { HWINEVENTHOOK k = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, avisa, 0, 0, WINEVENT_OUTOFCONTEXT); fprintf(f, "aviso ligado: %d\n", k != 0);
-    while (!fecha) { MsgWaitForMultipleObjects(0, 0, FALSE, 100, QS_ALLINPUT); MSG m; while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageW(&m); } UnhookWinEvent(k); });
+    while (!fecha) { MsgWaitForMultipleObjects(0, 0, FALSE, 100, QS_ALLINPUT); MSG m; while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
+      // O aviso da volta as vezes nao vem: se o jogo ja esta na frente, voltou.
+      DWORD p = 0; HWND h = GetForegroundWindow(); if (h) GetWindowThreadProcessId(h, &p);
+      if (saida && p == alvo) { saida = false; fprintf(trocas, "VISTO de volta depois de %lu ms: %s\n", GetTickCount() - desde, de_quem); fflush(trocas); } } UnhookWinEvent(k); });
   int bv = 0, bs = 0; int antes = 0; double de = agora(); DWORD quem = 0; int base[4] = {};
   // Guarda cada saida da frente: quando, quanto durou, quem, e quantas olhadas de cada vigia pegaram.
   double saiu = 0; bool foraj = false; char lista[4096] = {}; 
