@@ -13,12 +13,14 @@ const JOGO = "C:/Program Files (x86)/Steam/steamapps/common/HM Teste/hmteste.exe
 log("medidor", PM, fs.existsSync(PM), "processadores", cpus);
 const vai = (exe, args, saida) => { const p = spawn(exe, args, { stdio: ["ignore", "ignore", saida ? fs.openSync(saida, "w") : "ignore"] }); p.on("error", (e) => log("RUIM", exe, e.message)); return p; };
 let antes = (await inv("partidas"))?.partidas?.[0]?.quando;
-for (const [cen, nome] of [[0, "normal"], [1, "duas-imagens"], [2, "alt-tab"], [3, "pc-cheio"]]) {
+for (const [cen, nome] of [[0, "rapido"], [3, "rapido-cheio"], [4, "rapido-afogado"], [2, "rapido-alt-tab"]]) {
   log("PARTIDA", nome, new Date().toISOString());
   const pm = vai(PM, ["--process_name", "hmteste.exe", "--output_file", `C:\\hmteste\\saida\\app\\${nome}-medidor.csv`, "--session_name", "HMProva", "--stop_existing_session", "--no_console_stats", "--track_etw_status", "--qpc_time_ms", "--no_track_display", "--no_track_gpu"], FORA + nome + "-medidor.txt");
   const outra = cen === 2 ? vai(Q, ["janela"]) : null; await espera(2500);
   const jogo = vai(JOGO, ["175", String(cen), `C:\\hmteste\\saida\\app\\${nome}-jogo.csv`]); const acabou = new Promise((r) => jogo.on("exit", r));
   if (cen === 3) { await espera(60000); vai(Q, ["peso", String(cpus), "70"]); }
+  // Prioridade alta em quase todos os nucleos: o medidor, que roda em prioridade normal, passa fome.
+  if (cen === 4) { await espera(60000); vai(Q, ["peso", String(Math.max(1, cpus - 1)), "70", "alta"]); }
   log("jogo saiu com", await acabou);
   let u; for (let i = 0; i < 16; i++) { await espera(4000); u = (await inv("partidas"))?.partidas?.[0]; if (u && u.quando !== antes) break; u = null; }
   if (u) { antes = u.quando; fs.writeFileSync(FORA + nome + "-app.json", JSON.stringify(u)); log("app", { s: u.duracao_s, frente: u.na_frente_s, fps: u.fps, low1: u.low1, paradas: u.paradas, trav: u.travadinhas }); } else log("RUIM sem relatorio");

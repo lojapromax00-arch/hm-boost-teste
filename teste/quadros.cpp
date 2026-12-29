@@ -19,10 +19,10 @@ struct Q { double t; unsigned char foi, fora; };
 int main(int argc, char** argv) {
   LARGE_INTEGER q; QueryPerformanceFrequency(&q); F = double(q.QuadPart); timeBeginPeriod(1);
   if (argc > 1 && !strcmp(argv[1], "janela")) { janela(L"HMOUTRA", L"Outra janela", 700, 100, 300, 200, 0); MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) DispatchMessageW(&m); return 0; }
-  if (argc > 3 && !strcmp(argv[1], "peso")) { double fim = agora() + atof(argv[3]) * 1000; std::vector<std::thread> v; for (int i = 0; i < atoi(argv[2]); i++) v.emplace_back([fim] { volatile double x = 1; while (agora() < fim) for (int k = 0; k < 100000; k++) x = x * 1.0000001 + 0.1; }); for (auto& t : v) t.join(); return 0; }
+  if (argc > 3 && !strcmp(argv[1], "peso")) { if (argc > 4) SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS); double fim = agora() + atof(argv[3]) * 1000; std::vector<std::thread> v; for (int i = 0; i < atoi(argv[2]); i++) v.emplace_back([fim] { volatile double x = 1; while (agora() < fim) for (int k = 0; k < 100000; k++) x = x * 1.0000001 + 0.1; }); for (auto& t : v) t.join(); return 0; }
   int dura = atoi(argv[1]), cen = atoi(argv[2]);
   HWND h = janela(L"HMJ", L"Jogo de teste", 0, 0, 640, 360, WS_EX_TOPMOST), h2 = cen == 1 ? janela(L"HMJ2", L"Segunda imagem", 700, 400, 320, 180, WS_EX_TOPMOST | WS_EX_NOACTIVATE) : 0; frente(h);
-  auto desc = [](HWND w) { DXGI_SWAP_CHAIN_DESC d = {}; d.BufferCount = 2; d.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; d.OutputWindow = w; d.SampleDesc.Count = 1; d.Windowed = TRUE; d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD; return d; };
+  auto desc = [](HWND w) { DXGI_SWAP_CHAIN_DESC d = {}; d.BufferCount = 2; d.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; d.OutputWindow = w; d.SampleDesc.Count = 1; d.Windowed = TRUE; d.SwapEffect = DXGI_SWAP_EFFECT_DISCARD; d.BufferCount = 1; return d; };
   IDXGISwapChain *s = 0, *s2 = 0; ID3D11Device* dev = 0; ID3D11DeviceContext* ctx = 0; auto d = desc(h);
   HRESULT r = D3D11CreateDeviceAndSwapChain(0, D3D_DRIVER_TYPE_HARDWARE, 0, 0, 0, 0, D3D11_SDK_VERSION, &d, &s, &dev, 0, &ctx);
   if (FAILED(r)) r = D3D11CreateDeviceAndSwapChain(0, D3D_DRIVER_TYPE_WARP, 0, 0, 0, 0, D3D11_SDK_VERSION, &d, &s, &dev, 0, &ctx);
@@ -44,7 +44,7 @@ int main(int argc, char** argv) {
     qs.push_back({ agora(), foi, (unsigned char)fora }); s->Present(0, 0); n++;
     if (s2 && agora() >= seg2) { ctx->OMSetRenderTargets(1, &v2, 0); ctx->ClearRenderTargetView(v2, cor); s2->Present(0, 0); seg2 += 100; }
     t = agora(); if (t - ini >= dura * 1000.0) sai = true;
-    prox += 4.0; if (prox < t) prox = t; if (prox - t > 2.5) Sleep(1); while (agora() < prox) YieldProcessor();
+    prox += 3.0; if (prox < t) prox = t; if (prox - t > 2.5) Sleep(1); while (agora() < prox) YieldProcessor();
   }
   FILE* f = fopen(argv[3], "w"); for (auto& x : qs) fprintf(f, "%.3f,%d,%d\n", x.t, x.foi, x.fora); fclose(f); return 0;
 }
