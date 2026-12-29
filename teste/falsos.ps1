@@ -3,7 +3,7 @@ $s = 'C:\Program Files (x86)\Steam'; $g = "$s\steamapps\common\Counter-Strike Gl
 New-Item -ItemType Directory -Force C:\hmteste\saida, C:\hmteste\fora, "$g\bin\win64", "$g\csgo\cfg", "$u\config", "$u\730\local\cfg", "$l\League of Legends\Game", "$l\Riot Client" | Out-Null
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -prerelease -property installationPath
 Push-Location $PSScriptRoot
-cmd /c "call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $(if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64_x64' } else { 'x64' }) >nul && cl /nologo /O2 /EHsc jogo.cpp /Fe:C:\hmteste\jogo.exe && cl /nologo /O2 /EHsc /std:c++17 quadros.cpp /Fe:C:\hmteste\quadros.exe && cl /nologo /O2 /EHsc falso.cpp /Fe:C:\hmteste\falso.exe"
+cmd /c "call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $(if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64_x64' } else { 'x64' }) >nul && cl /nologo /O2 /EHsc jogo.cpp /Fe:C:\hmteste\jogo.exe && cl /nologo /O2 /EHsc /std:c++17 quadros.cpp /Fe:C:\hmteste\quadros.exe && cl /nologo /O2 /EHsc falso.cpp /Fe:C:\hmteste\falso.exe && cl /nologo /O2 /EHsc /std:c++17 acesso.cpp /Fe:C:\hmteste\acesso.exe"
 Pop-Location
 Copy-Item C:\hmteste\jogo.exe "$g\bin\win64\cs2.exe"; Copy-Item C:\hmteste\jogo.exe "$l\League of Legends\Game\League of Legends.exe"
 New-Item -ItemType Directory -Force "$s\steamapps\common\HM Teste" | Out-Null; Copy-Item C:\hmteste\quadros.exe "$s\steamapps\common\HM Teste\hmteste.exe"
