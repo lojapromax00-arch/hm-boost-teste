@@ -1,5 +1,5 @@
 // "Jogo" que anota TODO quadro que desenhou (relogio do Windows, em ms), para conferir quem conta travadinhas por fora.
-// quadros.exe <segundos> <cenario> <arquivo> ; cenario 0 = normal, 1 = duas imagens no mesmo programa, 2 = Alt+Tab de 1 s, 3 = normal (com o PC cheio, quem enche e outro programa)
+// quadros.exe <segundos> <cenario> <arquivo> ; cenario 0 = normal, 1 = duas imagens no mesmo programa, 2 = Alt+Tab de 1 s, 3 = normal (com o PC cheio, quem enche e outro programa), 5 = mundo aberto (o tempo normal do quadro muda de lugar em lugar), 6 = troca de resolucao (refaz a imagem aos 70 s e aos 110 s)
 // quadros.exe janela = so uma janela, para o Alt+Tab ; quadros.exe peso <fios> <segundos> = enche o processador
 #include <windows.h>
 #include <d3d11.h>
@@ -30,12 +30,19 @@ int main(int argc, char** argv) {
   if (h2) { IDXGIDevice* g = 0; IDXGIAdapter* a = 0; IDXGIFactory* f = 0; dev->QueryInterface(__uuidof(IDXGIDevice), (void**)&g); g->GetAdapter(&a); a->GetParent(__uuidof(IDXGIFactory), (void**)&f); auto e = desc(h2); if (FAILED(f->CreateSwapChain(dev, &e, &s2))) return 2; }
   auto alvoDe = [&](IDXGISwapChain* x) { ID3D11Texture2D* t = 0; x->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&t); ID3D11RenderTargetView* v = 0; dev->CreateRenderTargetView(t, 0, &v); return v; };
   ID3D11RenderTargetView *v = alvoDe(s), *v2 = s2 ? alvoDe(s2) : 0;
+  int refeita = 0;
   std::vector<Q> qs; qs.reserve(2000000);
   const double tam[] = { 15, 25, 40, 80, 300 }; int qual = 0; double ini = agora(), prox = ini, trava = ini + 45000, seg2 = ini, aba = ini + 48000, volta = 0; long long n = 0; bool sai = false;
   while (!sai) {
     MSG m; while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) sai = true; DispatchMessageW(&m); }
     double t = agora(); unsigned char foi = 0;
     if (t >= trava && cen != 2) { while (agora() < t + tam[qual]) Sleep(1); foi = (unsigned char)(qual + 1); qual = (qual + 1) % 5; trava += 7000; }
+    if (cen == 6 && refeita < 2 && t >= ini + (refeita ? 110000 : 70000)) {
+      ctx->ClearState(); v->Release(); ctx->Flush(); s->Release(); s = 0;
+      SetWindowPos(h, HWND_TOPMOST, 0, 0, refeita ? 640 : 800, refeita ? 360 : 600, SWP_SHOWWINDOW);
+      IDXGIDevice* g = 0; IDXGIAdapter* a = 0; IDXGIFactory* f = 0; dev->QueryInterface(__uuidof(IDXGIDevice), (void**)&g); g->GetAdapter(&a); a->GetParent(__uuidof(IDXGIFactory), (void**)&f);
+      auto e = desc(h); if (FAILED(f->CreateSwapChain(dev, &e, &s))) return 3; f->Release(); a->Release(); g->Release(); v = alvoDe(s); refeita++;
+    }
     if (cen == 2 && t >= aba) { HWND o = FindWindowW(L"HMOUTRA", 0); if (o) frente(o); volta = t + 1000; aba += 20000; }
     if (volta && t >= volta) { frente(h); volta = 0; }
     bool fora = GetForegroundWindow() != h; if (fora && !volta) frente(h);
@@ -44,7 +51,7 @@ int main(int argc, char** argv) {
     qs.push_back({ agora(), foi, (unsigned char)fora }); s->Present(0, 0); n++;
     if (s2 && agora() >= seg2) { ctx->OMSetRenderTargets(1, &v2, 0); ctx->ClearRenderTargetView(v2, cor); s2->Present(0, 0); seg2 += 100; }
     t = agora(); if (t - ini >= dura * 1000.0) sai = true;
-    prox += 3.0; if (prox < t) prox = t; if (prox - t > 2.5) Sleep(1); while (agora() < prox) YieldProcessor();
+    { const double lugar[] = { 3, 22, 10, 22 }; prox += cen == 5 ? lugar[int((t - ini) / 20000) % 4] : 3.0; } if (prox < t) prox = t; if (prox - t > 2.5) Sleep(1); while (agora() < prox) YieldProcessor();
   }
   FILE* f = fopen(argv[3], "w"); for (auto& x : qs) fprintf(f, "%.3f,%d,%d\n", x.t, x.foi, x.fora); fclose(f); return 0;
 }

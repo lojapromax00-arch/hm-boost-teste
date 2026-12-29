@@ -13,7 +13,7 @@ const JOGO = "C:/Program Files (x86)/Steam/steamapps/common/HM Teste/hmteste.exe
 log("medidor", PM, fs.existsSync(PM), "processadores", cpus);
 const vai = (exe, args, saida) => { const p = spawn(exe, args, { stdio: ["ignore", "ignore", saida ? fs.openSync(saida, "w") : "ignore"] }); p.on("error", (e) => log("RUIM", exe, e.message)); return p; };
 let antes = (await inv("partidas"))?.partidas?.[0]?.quando;
-for (const [cen, nome] of [[0, "rapido"], [3, "rapido-cheio"], [4, "rapido-afogado"], [2, "rapido-alt-tab"]]) {
+for (const [cen, nome] of [[5, "mundo-aberto"], [6, "resolucao"]]) {
   log("PARTIDA", nome, new Date().toISOString());
   const pm = vai(PM, ["--process_name", "hmteste.exe", "--output_file", `C:\\hmteste\\saida\\app\\${nome}-medidor.csv`, "--session_name", "HMProva", "--stop_existing_session", "--no_console_stats", "--track_etw_status", "--qpc_time_ms", "--no_track_display", "--no_track_gpu"], FORA + nome + "-medidor.txt");
   const outra = cen === 2 ? vai(Q, ["janela"]) : null; await espera(2500);
