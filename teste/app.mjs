@@ -176,10 +176,12 @@ if (partes.includes("partidas")) {
   const rodando = () => ps("(Get-Service | Where-Object Status -eq Running | ForEach-Object Name) -join ','").trim().split(",");
   const mesa = (nome) => ps(`Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save('${(FORA + nome).replace(/\//g, "\\")}.png')\n`);
   const cfg = async (muda) => { const j = await inv("jogo_status"); const r = await inv("jogo_salvar", { config: { ...j.config, ...muda } }); if (r?.ERRO) log("RUIM jogo_salvar", r.ERRO); };
-  const doJogo = (nome) => { const t = fs.existsSync(FORA + nome + ".txt") ? fs.readFileSync(FORA + nome + ".txt", "utf8") : ""; return { total: t.match(/TOTAL.*/)?.[0] ?? t.slice(-200), pior: Math.min(...[...t.matchAll(/^(\d+) (\d+) na frente/gm)].map((m) => +m[2]).slice(5, -2)) }; };
+  // O app nao conta no FPS os segundos com a imagem parada (mostra a parte). A conta do jogo faz igual: segundo sem linha, ou com menos de 1/4 do normal, e parada.
+  const comImagem = (t) => { const l = [...t.matchAll(/^(\d+) (\d+) /gm)].map((m) => [+m[1], +m[2]]).slice(0, -1), o = l.map((x) => x[1]).sort((a, b) => a - b), meio = o[o.length >> 1] ?? 0, bons = l.filter((x) => x[1] >= meio / 4); return { fps: +(bons.reduce((s, x) => s + x[1], 0) / Math.max(1, bons.length)).toFixed(1), parado: (l.at(-1)?.[0] ?? 0) + 1 - bons.length }; };
+  const doJogo = (nome) => { const t = fs.existsSync(FORA + nome + ".txt") ? fs.readFileSync(FORA + nome + ".txt", "utf8") : ""; return { total: t.match(/TOTAL.*/)?.[0] ?? t.slice(-200), pior: Math.min(...[...t.matchAll(/^(\d+) (\d+) na frente/gm)].map((m) => +m[2]).slice(5, -2)), ...comImagem(t) }; };
   const nova = async (antes) => { for (let i = 0; i < 16; i++) { await espera(5000); const p = await inv("partidas"); const u = p?.partidas?.[0]; if (u && u.quando !== antes) return u; } return null; };
   const ultimaQuando = async () => (await inv("partidas"))?.partidas?.[0]?.quando;
-  const resumo = (u) => u && ({ jogo: u.jogo, s: u.duracao_s, fps: u.fps, low1: u.low1, quedas: u.quedas?.length, causas: JSON.stringify(u.quedas ?? []).slice(0, 700), pesados: JSON.stringify(u.pesados ?? []).slice(0, 300), trav: u.travadinhas && { total: u.travadinhas.total }, modo: u.modo, paradas: u.paradas, gargalo: u.gargalo && { cpu: u.gargalo.cpu, gpu: u.gargalo.gpu }, fechou: u.fechou });
+  const resumo = (u) => u && ({ jogo: u.jogo, s: u.duracao_s, fps: u.fps, low1: u.low1, quedas: u.quedas?.length, causas: JSON.stringify(u.quedas ?? []).slice(0, 700), pesados: JSON.stringify(u.pesados ?? []).slice(0, 300), trav: u.travadinhas && { total: u.travadinhas.total }, modo: u.modo, paradas: u.paradas, na_parada: u.na_parada, gargalo: u.gargalo && { cpu: u.gargalo.cpu, gpu: u.gargalo.gpu }, fechou: u.fechou });
   // --- Config de pro, com a Steam aberta
   await passo("Config de pro: aplicando"); const orig = leTudo(); abre(ST + "steam.exe"); await espera(3000);
   const e0 = await inv("fallen_estado"); log("config de pro antes", JSON.stringify(e0).slice(0, 500));
@@ -208,7 +210,7 @@ if (partes.includes("partidas")) {
     if (com !== (p === "BelowNormal")) log("RUIM prioridade do navegador", p, "com Modo Jogo:", com);
     if (i === 0) log("jogo guardou", guarda(), "opcoes");
     await fim; const u = await nova(q0), t = doJogo(nome); placar[com ? "com" : "sem"].push(Number(t.total.match(/= ([\d.]+) FPS/)?.[1]));
-    log(nome, t, resumo(u) ?? "RUIM sem relatorio"); if (u && Math.abs(u.fps - Number(t.total.match(/= ([\d.]+) FPS/)?.[1])) > 0.05 * u.fps) log("RUIM o app mediu", u.fps, "e o jogo contou", t.total);
+    log(nome, t, resumo(u) ?? "RUIM sem relatorio"); const pa = (u?.paradas ?? []).reduce((s, x) => s + x[1], 0); if (u) log(Math.abs(u.fps - t.fps) <= 0.05 * u.fps && Math.abs(pa - t.parado) <= 4 + t.parado * 0.25 ? "FPS ok" : "RUIM FPS", { app: +u.fps.toFixed(1), jogo: t.fps, parado_app: pa, parado_jogo: t.parado, na_parada: u.na_parada ?? null });
     if (u) { fs.writeFileSync(FORA + nome + ".json", JSON.stringify(u, null, 1)); await ir("partida"); await espera(3500); await foto(nome); fs.writeFileSync(FORA + nome + "-tela.txt", String(await js(`document.getElementById("pagina").innerText`))); }
     const volta = prio("chrome"), depoisServ = rodando(), serv = antesServ.filter((s) => !depoisServ.includes(s)); log(volta === "Normal" ? "VOLTA ok" : "RUIM nao voltou", { chrome: volta, o_app_parou: no?.servicos_parados, pararam_sozinhos: serv });
     if (i === 0) { log("na frente quando o jogo fechou:", naFrente()); const e2 = await inv("fallen_estado"); const d = e2?.no_jogo?.diferentes ?? []; log(d.length === 1 && d[0][0] === "sensitivity" ? "CONFERIU ok" : "RUIM conferencia", e2?.no_jogo); await ir("fallen"); await espera(3000); await foto("config-conferida"); }
@@ -224,14 +226,22 @@ if (partes.includes("partidas")) {
   await cfg({ ligado: true, fechar: ["discord.exe", "leagueclient.exe", "leagueclientux.exe", "riotclientservices.exe"] }); log("lista de fechar ficou", (await inv("jogo_status"))?.config?.fechar);
   abre(RI + "Riot Client/RiotClientServices.exe"); abre(RI + "League of Legends/LeagueClient.exe"); abre(RI + "League of Legends/LeagueClientUx.exe"); abre("C:/hmteste/fora/Discord.exe"); await espera(8000);
   const parado = await inv("jogo_status"); log(parado?.ativo ? "RUIM ligou so com o cliente aberto" : "LOL ok: so o cliente nao liga o Modo Jogo");
+  // O navegador do teste sai e so volta, pesando 14 s, quando o jogo congela: o relatorio tem de dar o nome dele.
+  ps("Stop-Process -Name chrome -Force"); let pesou = 0; const vigia = setInterval(() => { try { if (!pesou && /congelou/.test(fs.readFileSync(FORA + "lol.txt", "utf8"))) { pesou = Date.now(); clearInterval(vigia); abre("C:/hmteste/fora/chrome.exe", ["--peso", String(cpus), "14", "100000"]); } } catch {} }, 200);
   await passo("LoL: partida"); const q1 = await ultimaQuando(), lol = abre(RI + "League of Legends/Game/League of Legends.exe", ["150", "0", "144", "2", FORA + "lol.txt", "0", "85"]), fimLol = new Promise((r) => lol.on("exit", r));
   await espera(40000); const v = { cliente: vivos("LeagueClient"), ux: vivos("LeagueClientUx"), riot: vivos("RiotClientServices"), discord: vivos("Discord") };
   log(v.cliente && v.ux && v.riot && !v.discord ? "LOL ok: fechou o Discord e deixou o cliente" : "RUIM LOL", v, { jogo: (await inv("jogo_status"))?.jogo });
-  ps("Stop-Process -Name LeagueClientUx -Force"); await espera(30000); abre(RI + "League of Legends/LeagueClientUx.exe"); await fimLol;
+  ps("Stop-Process -Name LeagueClientUx -Force"); await espera(20000); abre(RI + "League of Legends/LeagueClientUx.exe"); await fimLol;
   const ul = await nova(q1); await espera(5000); log(vivos("LeagueClient") && vivos("LeagueClientUx") ? "LOL ok: o cliente continua depois da partida" : "RUIM o cliente sumiu", resumo(ul) ?? "RUIM sem relatorio do LoL");
   // O jogo congelou 12 s aos 85 s: o relatorio tem de contar a parada, e nao tratar como Alt+Tab.
   const par = ul?.paradas ?? [], soma = par.reduce((s, x) => s + x[1], 0); log(par.length === 1 && soma >= 9 && soma <= 14 ? "PARADA ok" : "RUIM imagem parada", par);
-  if (ul) { await ir("partida"); await espera(3500); await foto("lol-relatorio"); const tx = String(await js(`document.getElementById("pagina").innerText`)); log(/imagem parou/i.test(tx) ? "PARADA NA TELA ok" : "RUIM a tela nao fala da parada", tx.slice(0, 500)); }
+  if (ul) { await ir("partida"); await espera(3500); await foto("lol-relatorio"); const tx = String(await js(`document.getElementById("pagina").innerText`)); log(/imagem parou/i.test(tx) ? "PARADA NA TELA ok" : "RUIM a tela nao fala da parada", tx.slice(0, 500));
+    const np = ul.na_parada; log(np?.processo === "chrome.exe" && np.vezes === 1 && np.fechavel ? "QUEM PESAVA ok" : "RUIM quem pesava", np ?? "ninguem", { navegador_abriu: !!pesou });
+    log(/Google Chrome usou em média \d+% do processador durante a parada/.test(tx.replace(/\s+/g, " ")) ? "QUEM PESAVA NA TELA ok" : "RUIM a tela nao diz quem pesava", tx.match(/.{0,60}usou em média.{0,160}/)?.[0] ?? "sem frase");
+    fs.writeFileSync(FORA + "lol.json", JSON.stringify(ul, null, 1)); fs.writeFileSync(FORA + "lol-tela.txt", tx); }
+  clearInterval(vigia); ps("Stop-Process -Name chrome -Force"); abre("C:/hmteste/fora/chrome.exe", ["--peso", String(cpus), "12", "40"]); await espera(1500); ps("(Get-Process chrome).PriorityClass = 'Normal'");
+  // Nomes novos do menu.
+  for (const [id, nome] of [["ajustes", "Otimizar o Windows"], ["partida", "FPS e partidas"], ["guias", "Guia dos jogos"], ["diagnostico", "Resumo"]]) { await ir(id); await espera(1500); const m = String(await js(`document.getElementById("menu")?.innerText ?? ""`)); log(m.includes(nome) ? "MENU ok" : "RUIM MENU", nome); if (id === "ajustes") await foto("menu-otimizar"); }
   // --- jogo que fecha sozinho no meio
   await passo("jogo que fecha sozinho"); const q2 = await ultimaQuando(), cai = abre(CS, ["400", "0", "200", "3", FORA + "cs2-cai.txt", "140"]); const saiu = await new Promise((r) => cai.on("exit", (c, x) => r([c, x]))); const uc = await nova(q2);
   log("o jogo caiu com", saiu, "Windows anotou:", ps("Get-WinEvent -FilterHashtable @{LogName='Application';Id=1000,1001} -MaxEvents 4 -ErrorAction SilentlyContinue | ForEach-Object { '{0} {1} {2}' -f $_.Id, $_.TimeCreated, (($_.Properties | Select-Object -First 8 | ForEach-Object Value) -join ' / ') }").trim());
