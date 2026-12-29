@@ -13,7 +13,14 @@ static void frente(HWND h) { keybd_event(VK_MENU, 0, 0, 0); SetForegroundWindow(
 static void bombeia(double ate) { MSG m; while (agora() < ate) { while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageW(&m); Sleep(1); } }
 // O proprio Windows avisa a cada troca (sem entrar em programa nenhum: WINEVENT_OUTOFCONTEXT).
 static DWORD alvo = 0; static std::atomic<int> avisos{0}, sumidos{0};
-static void CALLBACK avisa(HWINEVENTHOOK, DWORD, HWND h, LONG, LONG, DWORD, DWORD) { DWORD p = 0; if (h) GetWindowThreadProcessId(h, &p); if (!p) sumidos++; if (p != alvo) avisos++; }
+static FILE* trocas = 0; static DWORD desde = 0; static bool saida = false; static char de_quem[MAX_PATH] = "";
+// Pela hora do proprio aviso: quanto tempo o jogo ficou sem a frente, e quem tomou.
+static void CALLBACK avisa(HWINEVENTHOOK, DWORD, HWND h, LONG, LONG, DWORD, DWORD hora) {
+  DWORD p = 0; if (h) GetWindowThreadProcessId(h, &p); if (!p) sumidos++; if (p != alvo) avisos++;
+  if (p == alvo) { if (saida) { saida = false; fprintf(trocas, "voltou depois de %lu ms, atraso do aviso %lu ms: %s\n", hora - desde, GetTickCount() - hora, de_quem); fflush(trocas); } return; }
+  if (saida) { fprintf(trocas, "  outra troca antes de voltar\n"); return; }
+  saida = true; desde = hora; strcpy(de_quem, "(sem nome)"); HANDLE a = p ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, p) : 0; DWORD k = MAX_PATH; if (a) { char n[MAX_PATH]; if (QueryFullProcessImageNameA(a, 0, n, &k)) { char* b = strrchr(n, '\\'); strcpy(de_quem, b ? b + 1 : n); } CloseHandle(a); }
+}
 int main(int argc, char** argv) {
   LARGE_INTEGER q; QueryPerformanceFrequency(&q); F = double(q.QuadPart); timeBeginPeriod(1);
   if (argc > 1 && !strcmp(argv[1], "pisca")) {
@@ -23,7 +30,7 @@ int main(int argc, char** argv) {
     for (int n = 0; n < 24; n++) { bombeia(ini + 20000 + n * 7000.0); double t = agora(); ShowWindow(h, SW_SHOW); frente(h); bombeia(t + dur[n % 6]); ShowWindow(h, SW_HIDE); if (n % 3 == 2) { DestroyWindow(h); h = CreateWindowExW(WS_EX_TOOLWINDOW, L"HMPISCA", L"Pisca", WS_POPUP, 700, 100, 200, 100, 0, 0, i, 0); } printf("PISCOU %.1f %d\n", t, dur[n % 6]); fflush(stdout); }
     return 0;
   }
-  double fim = agora() + atof(argv[2]) * 1000; DWORD jogo = DWORD(atoi(argv[3])); FILE* f = fopen(argv[4], "w");
+  double fim = agora() + atof(argv[2]) * 1000; DWORD jogo = DWORD(atoi(argv[3])); FILE* f = fopen(argv[4], "w"); trocas = fopen(argv[5], "w");
   // 0 = o jogo, 1 = outro programa, 2 = ninguem (o Windows devolve vazio no meio da troca)
   auto ver = [&](DWORD* pid) { HWND h = GetForegroundWindow(); *pid = 0; if (h) GetWindowThreadProcessId(h, pid); return !*pid ? 2 : *pid == jogo ? 0 : 1; };
   struct V { int passo; std::atomic<int> so_outro{0}, com_vazio{0}; } vs[2]; vs[0].passo = 100; vs[1].passo = 20;
@@ -46,5 +53,5 @@ int main(int argc, char** argv) {
     }
     Sleep(1);
   }
-  fecha = true; a.join(); b.join(); c.join(); fprintf(f, "avisos no total %d\n", avisos.load()); fclose(f); return 0;
+  fecha = true; a.join(); b.join(); c.join(); fprintf(f, "avisos no total %d\n", avisos.load()); fclose(f); fclose(trocas); return 0;
 }

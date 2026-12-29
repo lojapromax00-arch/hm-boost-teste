@@ -19,11 +19,14 @@ jobs:
       - name: Uma partida olhada de fora
         shell: pwsh
         run: |
-          $j = Start-Process C:\hmteste\quadros.exe -ArgumentList '215', '0', 'C:\hmteste\saida\jogo.csv' -PassThru
+          $o = Start-Process C:\hmteste\quadros.exe -ArgumentList 'janela' -PassThru
+          Start-Sleep 1
+          $j = Start-Process C:\hmteste\quadros.exe -ArgumentList '215', '2', 'C:\hmteste\saida\jogo.csv' -PassThru
           Start-Sleep 2
-          $v = Start-Process C:\hmteste\foco.exe -ArgumentList 'vigia', '205', $j.Id, 'C:\hmteste\saida\foco.txt' -PassThru
+          $v = Start-Process C:\hmteste\foco.exe -ArgumentList 'vigia', '205', $j.Id, 'C:\hmteste\saida\foco.txt', 'C:\hmteste\saida\trocas.txt' -PassThru
           C:\hmteste\foco.exe pisca *> C:\hmteste\saida\pisca.txt
           Wait-Process -Id $v.Id, $j.Id -ErrorAction SilentlyContinue
+          Stop-Process -Id $o.Id -ErrorAction SilentlyContinue
           if (!(Test-Path C:\hmteste\saida\foco.txt)) { exit 1 }
       - name: Guardar o resultado com senha
         if: always()
