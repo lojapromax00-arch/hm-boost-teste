@@ -1,48 +1,30 @@
-name: Conta das travadinhas
-on: { push: { branches: [quadros] } }
-permissions: { contents: read, statuses: write }
+name: Quem esta na frente
+on: { push: { branches: [foco] } }
+permissions: { contents: read }
 jobs:
-  partidas:
+  foco:
     strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-11-arm] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    env: { AVISO_TOKEN: '${{ github.token }}', AVISO_NOME: '${{ matrix.os }}' }
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Prova do codigo de saida
-        shell: powershell
-        run: |
-          New-Item C:\hmteste\saida\app -ItemType Directory -Force | Out-Null
-          $q = "try { Get-WinEvent -FilterHashtable @{LogName='Application';Id=64999} -MaxEvents 1 -ErrorAction Stop } catch {}"
-          foreach ($x in @('sem exit 0', "'achou'; $q"), @('com exit 0', "'achou'; $q; exit 0")) {
-            $r = powershell.exe -NoProfile -NonInteractive -Command $x[1]
-            "$($x[0]): respondeu '$r', codigo $LASTEXITCODE" | Tee-Object C:\hmteste\saida\prova.txt -Append
-          }
-          exit 0
       - name: Jogos de mentira
         shell: powershell
         run: |
+          New-Item C:\hmteste\saida -ItemType Directory -Force | Out-Null
           & { .\teste\falsos.ps1; if ('${{ matrix.os }}' -eq 'windows-11-arm') { .\teste\menu.ps1 } } *> C:\hmteste\saida\preparo.txt
-      - name: Instalar a versao publicada
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -prerelease -property installationPath
+          cmd /c "call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $(if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64_x64' } else { 'x64' }) >nul && cl /nologo /O2 /EHsc /std:c++17 teste\foco.cpp /Fe:C:\hmteste\foco.exe"
+          exit $LASTEXITCODE
+      - name: Uma partida olhada de fora
         shell: pwsh
         run: |
-          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { }
-          Invoke-WebRequest https://github.com/${{ github.repository_owner }}/hm-boost-download/releases/download/v1.73.0/HM-Boost-1.73.0-Setup.exe -OutFile C:\hmteste\setup.exe
-          $h = (Get-FileHash C:\hmteste\setup.exe).Hash; "sha256 $h"
-          if ($h -ne '19482057a007a2c4cb2515b83c8e2c8188762c9bfb9f248e464811f47b8a0cb6') { throw 'instalador diferente do publicado' }
-          $p = Start-Process C:\hmteste\setup.exe -ArgumentList '/S' -PassThru -Wait; "instalador saiu com $($p.ExitCode)"
-          $e = Get-ChildItem "$env:LOCALAPPDATA", "$env:ProgramFiles", "${env:ProgramFiles(x86)}" -Filter hm-boost.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
-          "HMB_APP=$($e.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Quatro partidas
-        shell: pwsh
-        run: |
-          Get-Process hm-boost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
-          foreach ($r in 'HKLM:', 'HKCU:') { $k = "$r\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"; New-Item $k -Force | Out-Null; Set-ItemProperty $k 'hm-boost.exe' '--remote-debugging-port=9222 --remote-allow-origins=*' }
-          Start-Process $env:HMB_APP
-          node teste/quadros.mjs *> C:\hmteste\saida\console.txt
-          $saida = $LASTEXITCODE
-          Get-ChildItem $env:APPDATA -Directory -Filter 'com.*.hmboost' | ForEach-Object { Copy-Item "$($_.FullName)\*" C:\hmteste\saida\app\ -Include *.json, *.txt -ErrorAction SilentlyContinue }
-          exit $saida
+          $j = Start-Process C:\hmteste\quadros.exe -ArgumentList '215', '0', 'C:\hmteste\saida\jogo.csv' -PassThru
+          Start-Sleep 2
+          $v = Start-Process C:\hmteste\foco.exe -ArgumentList 'vigia', '205', $j.Id, 'C:\hmteste\saida\foco.txt' -PassThru
+          C:\hmteste\foco.exe pisca *> C:\hmteste\saida\pisca.txt
+          Wait-Process -Id $v.Id, $j.Id -ErrorAction SilentlyContinue
+          if (!(Test-Path C:\hmteste\saida\foco.txt)) { exit 1 }
       - name: Guardar o resultado com senha
         if: always()
         shell: bash

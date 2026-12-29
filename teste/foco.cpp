@@ -1,0 +1,45 @@
+// Quem esta na frente? Olha de fora, como um programa qualquer faria, enquanto o jogo de teste roda.
+// foco.exe vigia <segundos> <pid do jogo> <arquivo> ; foco.exe pisca = toma a frente por tempos curtos
+#include <windows.h>
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <thread>
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "winmm.lib")
+static double F; static double agora() { LARGE_INTEGER a; QueryPerformanceCounter(&a); return a.QuadPart * 1000.0 / F; }
+static void frente(HWND h) { keybd_event(VK_MENU, 0, 0, 0); SetForegroundWindow(h); keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0); }
+static void bombeia(double ate) { MSG m; while (agora() < ate) { while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageW(&m); Sleep(1); } }
+int main(int argc, char** argv) {
+  LARGE_INTEGER q; QueryPerformanceFrequency(&q); F = double(q.QuadPart); timeBeginPeriod(1);
+  if (argc > 1 && !strcmp(argv[1], "pisca")) {
+    HINSTANCE i = GetModuleHandleW(0); WNDCLASSW c = {}; c.lpfnWndProc = DefWindowProcW; c.hInstance = i; c.lpszClassName = L"HMPISCA"; RegisterClassW(&c);
+    HWND h = CreateWindowExW(WS_EX_TOOLWINDOW, L"HMPISCA", L"Pisca", WS_POPUP, 700, 100, 200, 100, 0, 0, i, 0);
+    int dur[] = { 30, 60, 120, 250, 500, 900 }; double ini = agora();
+    for (int n = 0; n < 24; n++) { bombeia(ini + 20000 + n * 7000.0); double t = agora(); ShowWindow(h, SW_SHOW); frente(h); bombeia(t + dur[n % 6]); ShowWindow(h, SW_HIDE); printf("PISCOU %.1f %d\n", t, dur[n % 6]); fflush(stdout); }
+    return 0;
+  }
+  double fim = agora() + atof(argv[2]) * 1000; DWORD jogo = DWORD(atoi(argv[3])); FILE* f = fopen(argv[4], "w");
+  // 0 = o jogo, 1 = outro programa, 2 = ninguem (o Windows devolve vazio no meio da troca)
+  auto ver = [&](DWORD* pid) { HWND h = GetForegroundWindow(); *pid = 0; if (h) GetWindowThreadProcessId(h, pid); return !*pid ? 2 : *pid == jogo ? 0 : 1; };
+  struct V { int passo; std::atomic<int> so_outro{0}, com_vazio{0}; } vs[2]; vs[0].passo = 100; vs[1].passo = 20;
+  std::atomic<bool> fecha{false};
+  auto olha = [&](V& v) { while (!fecha) { DWORD p; int e = ver(&p); if (e == 1) v.so_outro++; if (e) v.com_vazio++; Sleep(v.passo); } };
+  std::thread a([&] { olha(vs[0]); }), b([&] { olha(vs[1]); });
+  int antes = 0; double de = agora(); DWORD quem = 0; int base[4] = {};
+  // Guarda cada saida da frente: quando, quanto durou, quem, e quantas olhadas de cada vigia pegaram.
+  double saiu = 0; bool foraj = false; char lista[4096] = {}; 
+  while (agora() < fim) {
+    DWORD p; int e = ver(&p); double t = agora();
+    if (e != antes || p != quem) {
+      if (e && !foraj) { foraj = true; saiu = t; lista[0] = 0; base[0] = vs[0].so_outro; base[1] = vs[0].com_vazio; base[2] = vs[1].so_outro; base[3] = vs[1].com_vazio; }
+      if (foraj && antes) { char s[80]; snprintf(s, 80, "%s:%.0fms ", antes == 2 ? "vazio" : "outro", t - de); strncat(lista, s, sizeof lista - strlen(lista) - 1); }
+      if (e == 1) { char n[MAX_PATH] = "?"; HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, p); DWORD k = MAX_PATH; if (h) { QueryFullProcessImageNameA(h, 0, n, &k); CloseHandle(h); } char* b2 = strrchr(n, '\\'); char s[120]; snprintf(s, 120, "[%s] ", b2 ? b2 + 1 : n); strncat(lista, s, sizeof lista - strlen(lista) - 1); }
+      if (!e && foraj) { foraj = false; Sleep(110); fprintf(f, "%.1f fora %.0f ms | 100ms so_outro %d com_vazio %d | 20ms so_outro %d com_vazio %d | %s\n", saiu, t - saiu, vs[0].so_outro - base[0], vs[0].com_vazio - base[1], vs[1].so_outro - base[2], vs[1].com_vazio - base[3], lista); fflush(f); e = ver(&p); }
+      antes = e; quem = p; de = agora();
+    }
+    Sleep(1);
+  }
+  fecha = true; a.join(); b.join(); fclose(f); return 0;
+}
