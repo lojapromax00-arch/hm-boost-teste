@@ -1,0 +1,11 @@
+name: Medida do uso
+on: { push: { branches: [medida] } }
+permissions: { contents: read }
+jobs:
+  medir:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-11-arm] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo run --release
