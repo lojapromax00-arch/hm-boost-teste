@@ -1,0 +1,44 @@
+name: Usar no Windows
+on: { push: { branches: [uso] } }
+permissions: { contents: write }
+jobs:
+  usar:
+    runs-on: windows-latest
+    timeout-minutes: 115
+    strategy: { fail-fast: false, matrix: { quem: [impaciente, medroso, entendido, streamer] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Preparar o Windows
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force C:\hmteste\programas, C:\hmteste\saida | Out-Null
+          & .\teste\falsos.ps1 *> C:\hmteste\saida\preparo.txt
+          powershell -NoProfile -ExecutionPolicy Bypass -File teste\janelas.ps1 C:\hmteste\programas
+          $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+          foreach ($p in Get-ChildItem C:\hmteste\programas\*.exe) { Set-ItemProperty $k "Teste $($p.BaseName)" $p.FullName; Start-Process $p.FullName }
+          $d = "$env:USERPROFILE\Videos\Gravacoes antigas"; New-Item -ItemType Directory -Force $d, "$env:TEMP\sobras" | Out-Null
+          1..3 | ForEach-Object { fsutil file createnew "$d\video $_.mp4" 1500000000 | Out-Null }
+          1..40 | ForEach-Object { $f = "$env:TEMP\sobras\resto$_.tmp"; fsutil file createnew $f 15000000 | Out-Null; (Get-Item $f).CreationTime = (Get-Item $f).LastWriteTime = (Get-Date).AddDays(-9) }
+          exit 0
+      - name: Instalar a versao publicada
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { }
+          Invoke-WebRequest https://github.com/${{ github.repository_owner }}/hm-boost-download/releases/download/v1.71.0/HM-Boost-1.71.0-Setup.exe -OutFile C:\hmteste\setup.exe
+          if ((Get-FileHash C:\hmteste\setup.exe).Hash -ne '42d35c5773f53e41d845224ebe46dd668e1b9ab0ea6e06e75ed28ae59e525b7f') { throw 'instalador diferente do publicado' }
+          foreach ($r in 'HKLM:', 'HKCU:') { $k = "$r\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"; New-Item $k -Force | Out-Null; Set-ItemProperty $k 'hm-boost.exe' '--remote-debugging-port=9222 --remote-allow-origins=*' }
+          Start-Process C:\hmteste\setup.exe -ArgumentList '/S' -Wait
+          $e = Get-ChildItem "$env:LOCALAPPDATA", "$env:ProgramFiles" -Filter hm-boost.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
+          "HMB_APP=$($e.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Usar
+        shell: pwsh
+        env: { SENHA: '${{ secrets.SENHA_RESULTADO }}' }
+        run: |
+          $senha = $env:SENHA; Remove-Item Env:SENHA
+          Get-Process hm-boost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2; Start-Process $env:HMB_APP
+          $env:SENHA = $senha
+          $ramo = 'caixa-${{ matrix.quem }}'
+          git clone -q --depth 1 -b $ramo "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" C:\hmteste\caixa
+          git -C C:\hmteste\caixa config user.name teste; git -C C:\hmteste\caixa config user.email teste@users.noreply.github.com
+          node teste/caixa.mjs $ramo 95
