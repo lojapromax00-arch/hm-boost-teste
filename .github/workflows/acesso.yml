@@ -27,9 +27,9 @@ jobs:
         shell: pwsh
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { }
-          Invoke-WebRequest https://github.com/${{ github.repository_owner }}/hm-boost-download/releases/download/v1.72.0/HM-Boost-1.72.0-Setup.exe -OutFile C:\hmteste\setup.exe
+          Invoke-WebRequest https://github.com/${{ github.repository_owner }}/hm-boost-download/releases/download/v1.73.0/HM-Boost-1.73.0-Setup.exe -OutFile C:\hmteste\setup.exe
           $h = (Get-FileHash C:\hmteste\setup.exe).Hash; "sha256 $h"
-          if ($h -ne 'd05e6665877133b07633ef0bec27333639708d164280f421edf5514a766dd477') { throw 'instalador diferente do publicado' }
+          if ($h -ne '19482057a007a2c4cb2515b83c8e2c8188762c9bfb9f248e464811f47b8a0cb6') { throw 'instalador diferente do publicado' }
           $p = Start-Process C:\hmteste\setup.exe -ArgumentList '/S' -PassThru -Wait; "instalador saiu com $($p.ExitCode)"
           $e = Get-ChildItem "$env:LOCALAPPDATA", "$env:ProgramFiles", "${env:ProgramFiles(x86)}" -Filter hm-boost.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
           "HMB_APP=$($e.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
