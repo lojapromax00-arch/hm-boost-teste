@@ -1,0 +1,50 @@
+// "Jogo" que anota TODO quadro que desenhou (relogio do Windows, em ms), para conferir quem conta travadinhas por fora.
+// quadros.exe <segundos> <cenario> <arquivo> ; cenario 0 = normal, 1 = duas imagens no mesmo programa, 2 = Alt+Tab de 1 s, 3 = normal (com o PC cheio, quem enche e outro programa)
+// quadros.exe janela = so uma janela, para o Alt+Tab ; quadros.exe peso <fios> <segundos> = enche o processador
+#include <windows.h>
+#include <d3d11.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <thread>
+#include <vector>
+#pragma comment(lib, "d3d11.lib")
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "winmm.lib")
+static LRESULT CALLBACK P(HWND h, UINT m, WPARAM w, LPARAM l) { if (m == WM_CLOSE || m == WM_DESTROY) { PostQuitMessage(0); return 0; } return DefWindowProcW(h, m, w, l); }
+static HWND janela(const wchar_t* classe, const wchar_t* nome, int x, int y, int w, int a, DWORD ex) { WNDCLASSW c = {}; c.lpfnWndProc = P; c.hInstance = GetModuleHandleW(0); c.lpszClassName = classe; RegisterClassW(&c); return CreateWindowExW(ex, classe, nome, WS_POPUP | WS_VISIBLE, x, y, w, a, 0, 0, c.hInstance, 0); }
+static double F; static double agora() { LARGE_INTEGER a; QueryPerformanceCounter(&a); return a.QuadPart * 1000.0 / F; }
+static void frente(HWND h) { keybd_event(VK_MENU, 0, 0, 0); SetForegroundWindow(h); keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0); }
+struct Q { double t; unsigned char foi, fora; };
+int main(int argc, char** argv) {
+  LARGE_INTEGER q; QueryPerformanceFrequency(&q); F = double(q.QuadPart); timeBeginPeriod(1);
+  if (argc > 1 && !strcmp(argv[1], "janela")) { janela(L"HMOUTRA", L"Outra janela", 700, 100, 300, 200, 0); MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) DispatchMessageW(&m); return 0; }
+  if (argc > 3 && !strcmp(argv[1], "peso")) { double fim = agora() + atof(argv[3]) * 1000; std::vector<std::thread> v; for (int i = 0; i < atoi(argv[2]); i++) v.emplace_back([fim] { volatile double x = 1; while (agora() < fim) for (int k = 0; k < 100000; k++) x = x * 1.0000001 + 0.1; }); for (auto& t : v) t.join(); return 0; }
+  int dura = atoi(argv[1]), cen = atoi(argv[2]);
+  HWND h = janela(L"HMJ", L"Jogo de teste", 0, 0, 640, 360, WS_EX_TOPMOST), h2 = cen == 1 ? janela(L"HMJ2", L"Segunda imagem", 700, 400, 320, 180, WS_EX_TOPMOST | WS_EX_NOACTIVATE) : 0; frente(h);
+  auto desc = [](HWND w) { DXGI_SWAP_CHAIN_DESC d = {}; d.BufferCount = 2; d.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; d.OutputWindow = w; d.SampleDesc.Count = 1; d.Windowed = TRUE; d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD; return d; };
+  IDXGISwapChain *s = 0, *s2 = 0; ID3D11Device* dev = 0; ID3D11DeviceContext* ctx = 0; auto d = desc(h);
+  HRESULT r = D3D11CreateDeviceAndSwapChain(0, D3D_DRIVER_TYPE_HARDWARE, 0, 0, 0, 0, D3D11_SDK_VERSION, &d, &s, &dev, 0, &ctx);
+  if (FAILED(r)) r = D3D11CreateDeviceAndSwapChain(0, D3D_DRIVER_TYPE_WARP, 0, 0, 0, 0, D3D11_SDK_VERSION, &d, &s, &dev, 0, &ctx);
+  if (FAILED(r)) return 1;
+  if (h2) { IDXGIDevice* g = 0; IDXGIAdapter* a = 0; IDXGIFactory* f = 0; dev->QueryInterface(__uuidof(IDXGIDevice), (void**)&g); g->GetAdapter(&a); a->GetParent(__uuidof(IDXGIFactory), (void**)&f); auto e = desc(h2); if (FAILED(f->CreateSwapChain(dev, &e, &s2))) return 2; }
+  auto alvoDe = [&](IDXGISwapChain* x) { ID3D11Texture2D* t = 0; x->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&t); ID3D11RenderTargetView* v = 0; dev->CreateRenderTargetView(t, 0, &v); return v; };
+  ID3D11RenderTargetView *v = alvoDe(s), *v2 = s2 ? alvoDe(s2) : 0;
+  std::vector<Q> qs; qs.reserve(2000000);
+  const double tam[] = { 15, 25, 40, 80, 300 }; int qual = 0; double ini = agora(), prox = ini, trava = ini + 45000, seg2 = ini, aba = ini + 48000, volta = 0; long long n = 0; bool sai = false;
+  while (!sai) {
+    MSG m; while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) sai = true; DispatchMessageW(&m); }
+    double t = agora(); unsigned char foi = 0;
+    if (t >= trava && cen != 2) { while (agora() < t + tam[qual]) Sleep(1); foi = (unsigned char)(qual + 1); qual = (qual + 1) % 5; trava += 7000; }
+    if (cen == 2 && t >= aba) { HWND o = FindWindowW(L"HMOUTRA", 0); if (o) frente(o); volta = t + 1000; aba += 20000; }
+    if (volta && t >= volta) { frente(h); volta = 0; }
+    bool fora = GetForegroundWindow() != h; if (fora && !volta) frente(h);
+    if (fora) Sleep(20);  // sem o foco, o CS2 desenha devagar
+    float cor[4] = { (n % 120) / 120.0f, 0.2f, 0.4f, 1 }; ctx->OMSetRenderTargets(1, &v, 0); ctx->ClearRenderTargetView(v, cor);
+    qs.push_back({ agora(), foi, (unsigned char)fora }); s->Present(0, 0); n++;
+    if (s2 && agora() >= seg2) { ctx->OMSetRenderTargets(1, &v2, 0); ctx->ClearRenderTargetView(v2, cor); s2->Present(0, 0); seg2 += 100; }
+    t = agora(); if (t - ini >= dura * 1000.0) sai = true;
+    prox += 4.0; if (prox < t) prox = t; if (prox - t > 2.5) Sleep(1); while (agora() < prox) YieldProcessor();
+  }
+  FILE* f = fopen(argv[3], "w"); for (auto& x : qs) fprintf(f, "%.3f,%d,%d\n", x.t, x.foi, x.fora); fclose(f); return 0;
+}
