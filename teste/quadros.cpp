@@ -1,5 +1,5 @@
 // "Jogo" que anota TODO quadro que desenhou (relogio do Windows, em ms), para conferir quem conta travadinhas por fora.
-// quadros.exe <segundos> <cenario> <arquivo> ; cenario 0 = normal, 1 = duas imagens no mesmo programa, 2 = Alt+Tab de 1 s, 3 = normal (com o PC cheio, quem enche e outro programa), 5 = mundo aberto (o tempo normal do quadro muda de lugar em lugar), 6 = troca de resolucao (refaz a imagem aos 70 s e aos 110 s), 7 = menu longo (dos 70 s aos 100 s so o menu, outra imagem, desenha)
+// quadros.exe <segundos> <cenario> <arquivo> ; cenario 0 = normal, 1 = duas imagens no mesmo programa, 2 = Alt+Tab de 1 s, 3 = normal (com o PC cheio, quem enche e outro programa), 5 = mundo aberto (o tempo normal do quadro muda de lugar em lugar), 6 = troca de resolucao (refaz a imagem aos 70 s e aos 110 s), 7 = menu longo (dos 70 s aos 100 s so o menu, outra imagem, desenha), 8 = a mesma pausa sem menu nenhum
 // quadros.exe janela = so uma janela, para o Alt+Tab ; quadros.exe peso <fios> <segundos> = enche o processador
 #include <windows.h>
 #include <d3d11.h>
@@ -11,7 +11,8 @@
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "winmm.lib")
-static LRESULT CALLBACK P(HWND h, UINT m, WPARAM w, LPARAM l) { if (m == WM_CLOSE || m == WM_DESTROY) { PostQuitMessage(0); return 0; } return DefWindowProcW(h, m, w, l); }
+static HWND menuAberto = 0;
+static LRESULT CALLBACK P(HWND h, UINT m, WPARAM w, LPARAM l) { if (menuAberto && h == menuAberto) return DefWindowProcW(h, m, w, l); if (m == WM_CLOSE || m == WM_DESTROY) { PostQuitMessage(0); return 0; } return DefWindowProcW(h, m, w, l); }
 static HWND janela(const wchar_t* classe, const wchar_t* nome, int x, int y, int w, int a, DWORD ex) { WNDCLASSW c = {}; c.lpfnWndProc = P; c.hInstance = GetModuleHandleW(0); c.lpszClassName = classe; RegisterClassW(&c); return CreateWindowExW(ex, classe, nome, WS_POPUP | WS_VISIBLE, x, y, w, a, 0, 0, c.hInstance, 0); }
 static double F; static double agora() { LARGE_INTEGER a; QueryPerformanceCounter(&a); return a.QuadPart * 1000.0 / F; }
 static void frente(HWND h) { keybd_event(VK_MENU, 0, 0, 0); SetForegroundWindow(h); keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0); }
@@ -45,14 +46,14 @@ int main(int argc, char** argv) {
     }
     if (cen == 2 && t >= aba) { HWND o = FindWindowW(L"HMOUTRA", 0); if (o) frente(o); volta = t + 1000; aba += 20000; }
     if (volta && t >= volta) { frente(h); volta = 0; }
-    if (cen == 7 && !menuFoi && t >= ini + 70000) {
-      menuFoi = true; hm = janela(L"HMMENU", L"Menu", 0, 0, 640, 360, WS_EX_TOPMOST | WS_EX_NOACTIVATE);
+    if (cen >= 7 && !menuFoi && t >= ini + 70000) {
+      menuFoi = true; hm = janela(L"HMMENU", L"Menu", 0, 0, 640, 360, WS_EX_TOPMOST | WS_EX_NOACTIVATE); menuAberto = hm;
       IDXGIDevice* g = 0; IDXGIAdapter* a = 0; IDXGIFactory* f = 0; dev->QueryInterface(__uuidof(IDXGIDevice), (void**)&g); g->GetAdapter(&a); a->GetParent(__uuidof(IDXGIFactory), (void**)&f);
       auto e = desc(hm); if (FAILED(f->CreateSwapChain(dev, &e, &sm))) return 4; f->Release(); a->Release(); g->Release(); vm = alvoDe(sm);
       while (agora() < ini + 100000) {
         while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         if (GetForegroundWindow() != h) frente(h);
-        float c[4] = { 0.1f, 0.1f, 0.3f, 1 }; ctx->OMSetRenderTargets(1, &vm, 0); ctx->ClearRenderTargetView(vm, c); sm->Present(0, 0); Sleep(25);
+        float c[4] = { 0.1f, 0.1f, 0.3f, 1 }; ctx->OMSetRenderTargets(1, &vm, 0); ctx->ClearRenderTargetView(vm, c); if (cen == 7) sm->Present(0, 0); Sleep(25);
       }
       ctx->ClearState(); vm->Release(); ctx->Flush(); sm->Release(); DestroyWindow(hm); prox = agora(); trava = prox + 7000;
     }
