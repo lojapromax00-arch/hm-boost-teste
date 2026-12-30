@@ -15,7 +15,7 @@ const arq = (n) => `C:\\hmteste\\saida\\app\\${n}`;
 let antes = (await inv("partidas"))?.partidas?.[0]?.quando, ruim = 0;
 const confere = (nome, ok, visto) => { if (!ok) ruim++; log(ok ? "OK  " : "RUIM", nome, visto); };
 // nome, cenario do jogo, quantas vezes o outro programa toma a frente
-for (const [nome, cen, vezes] of [["menu", 7, 0], ["sem-menu", 8, 0]]) {
+for (const [nome, cen, vezes] of (process.env.PARTIDAS || "ladrao,alt-tab,poucas,menu,sem-menu,menu-lento").split(",").map((n) => ({ ladrao: [n, 0, 17], "alt-tab": [n, 2, 0], poucas: [n, 0, 3], menu: [n, 7, 0], "sem-menu": [n, 8, 0], "menu-lento": [n, 9, 0] })[n])) {
   log("PARTIDA", nome, new Date().toISOString());
   const outra = cen === 2 ? vai(Q, ["janela"]) : null; await espera(2500);
   const jogo = vai(JOGO, ["175", String(cen), arq(nome + "-jogo.csv")]); const acabou = new Promise((r) => jogo.on("exit", r));
@@ -32,6 +32,7 @@ for (const [nome, cen, vezes] of [["menu", 7, 0], ["sem-menu", 8, 0]]) {
   if (nome === "alt-tab") confere("Alt+Tab de 1 s nao conta como tomada", !t?.destacou && t?.processo !== "quadros.exe", t);
   if (nome === "poucas") confere("tres vezes nao bastam para acusar", !t?.destacou, t);
   if (nome === "sem-menu") confere("a mesma pausa sem menu e imagem parada", u.paradas?.some((p) => p[1] >= 25), u.paradas);
+  if (nome === "menu-lento") confere("menu lento fica fora do FPS e nao e imagem parada", u.paradas?.length === 0 && u.fps > 320, [u.paradas, u.fps, u.low1]);
   if (nome === "menu") confere("menu longo nao e imagem parada", !(u.paradas?.length), u.paradas);
 }
 log("FIM", ruim, "ruim"); process.exit(ruim ? 1 : 0);

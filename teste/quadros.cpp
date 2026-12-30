@@ -1,5 +1,5 @@
 // "Jogo" que anota TODO quadro que desenhou (relogio do Windows, em ms), para conferir quem conta travadinhas por fora.
-// quadros.exe <segundos> <cenario> <arquivo> ; cenario 0 = normal, 1 = duas imagens no mesmo programa, 2 = Alt+Tab de 1 s, 3 = normal (com o PC cheio, quem enche e outro programa), 5 = mundo aberto (o tempo normal do quadro muda de lugar em lugar), 6 = troca de resolucao (refaz a imagem aos 70 s e aos 110 s), 7 = menu longo (dos 70 s aos 100 s so o menu, outra imagem, desenha), 8 = a mesma pausa sem menu nenhum
+// quadros.exe <segundos> <cenario> <arquivo> ; cenario 0 = normal, 1 = duas imagens no mesmo programa, 2 = Alt+Tab de 1 s, 3 = normal (com o PC cheio, quem enche e outro programa), 5 = mundo aberto (o tempo normal do quadro muda de lugar em lugar), 6 = troca de resolucao (refaz a imagem aos 70 s e aos 110 s), 7 = menu longo (dos 70 s aos 100 s so o menu, outra imagem, desenha), 8 = a mesma pausa sem menu nenhum, 9 = o menu a uns 20 FPS
 // quadros.exe janela = so uma janela, para o Alt+Tab ; quadros.exe peso <fios> <segundos> = enche o processador
 #include <windows.h>
 #include <d3d11.h>
@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
       while (agora() < ini + 100000) {
         while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         if (GetForegroundWindow() != h) frente(h);
-        float c[4] = { 0.1f, 0.1f, 0.3f, 1 }; ctx->OMSetRenderTargets(1, &vm, 0); ctx->ClearRenderTargetView(vm, c); if (cen == 7) sm->Present(0, 0); Sleep(25);
+        float c[4] = { 0.1f, 0.1f, 0.3f, 1 }; ctx->OMSetRenderTargets(1, &vm, 0); ctx->ClearRenderTargetView(vm, c); if (cen != 8) sm->Present(0, 0); Sleep(cen == 9 ? 45 : 25);
       }
       ctx->ClearState(); vm->Release(); ctx->Flush(); sm->Release(); DestroyWindow(hm); prox = agora(); trava = prox + 7000;
     }

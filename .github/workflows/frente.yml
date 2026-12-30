@@ -33,12 +33,13 @@ jobs:
           $p = Start-Process C:\hmteste\setup.exe -ArgumentList '/S' -PassThru -Wait; "instalador saiu com $($p.ExitCode)"
           $e = Get-ChildItem "$env:LOCALAPPDATA", "$env:ProgramFiles", "${env:ProgramFiles(x86)}" -Filter hm-boost.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
           "HMB_APP=$($e.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Quatro partidas
+      - name: Partidas
         shell: pwsh
         run: |
           Get-Process hm-boost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           foreach ($r in 'HKLM:', 'HKCU:') { $k = "$r\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"; New-Item $k -Force | Out-Null; Set-ItemProperty $k 'hm-boost.exe' '--remote-debugging-port=9222 --remote-allow-origins=*' }
           Start-Process $env:HMB_APP
+          $env:PARTIDAS = 'menu-lento'  # vazio = as seis
           node teste/frente.mjs *> C:\hmteste\saida\console.txt
           $saida = $LASTEXITCODE
           Get-ChildItem $env:APPDATA -Directory -Filter 'com.*.hmboost' | ForEach-Object { Copy-Item "$($_.FullName)\*" C:\hmteste\saida\app\ -Include *.json, *.txt -ErrorAction SilentlyContinue }
