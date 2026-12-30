@@ -1,5 +1,5 @@
-name: Conta das travadinhas
-on: { push: { branches: [quadros] } }
+name: Quem tomou a frente do jogo
+on: { push: { branches: [frente] } }
 permissions: { contents: read, statuses: write }
 jobs:
   partidas:
@@ -39,7 +39,7 @@ jobs:
           Get-Process hm-boost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           foreach ($r in 'HKLM:', 'HKCU:') { $k = "$r\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"; New-Item $k -Force | Out-Null; Set-ItemProperty $k 'hm-boost.exe' '--remote-debugging-port=9222 --remote-allow-origins=*' }
           Start-Process $env:HMB_APP
-          node teste/quadros.mjs *> C:\hmteste\saida\console.txt
+          node teste/frente.mjs *> C:\hmteste\saida\console.txt
           $saida = $LASTEXITCODE
           Get-ChildItem $env:APPDATA -Directory -Filter 'com.*.hmboost' | ForEach-Object { Copy-Item "$($_.FullName)\*" C:\hmteste\saida\app\ -Include *.json, *.txt -ErrorAction SilentlyContinue }
           exit $saida

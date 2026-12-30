@@ -1,5 +1,5 @@
 // "Jogo" que anota TODO quadro que desenhou (relogio do Windows, em ms), para conferir quem conta travadinhas por fora.
-// quadros.exe <segundos> <cenario> <arquivo> ; cenario 0 = normal, 1 = duas imagens no mesmo programa, 2 = Alt+Tab de 1 s, 3 = normal (com o PC cheio, quem enche e outro programa), 5 = mundo aberto (o tempo normal do quadro muda de lugar em lugar), 6 = troca de resolucao (refaz a imagem aos 70 s e aos 110 s)
+// quadros.exe <segundos> <cenario> <arquivo> ; cenario 0 = normal, 1 = duas imagens no mesmo programa, 2 = Alt+Tab de 1 s, 3 = normal (com o PC cheio, quem enche e outro programa), 5 = mundo aberto (o tempo normal do quadro muda de lugar em lugar), 6 = troca de resolucao (refaz a imagem aos 70 s e aos 110 s), 7 = menu longo (dos 70 s aos 100 s so o menu, outra imagem, desenha)
 // quadros.exe janela = so uma janela, para o Alt+Tab ; quadros.exe peso <fios> <segundos> = enche o processador
 #include <windows.h>
 #include <d3d11.h>
@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
   if (h2) { IDXGIDevice* g = 0; IDXGIAdapter* a = 0; IDXGIFactory* f = 0; dev->QueryInterface(__uuidof(IDXGIDevice), (void**)&g); g->GetAdapter(&a); a->GetParent(__uuidof(IDXGIFactory), (void**)&f); auto e = desc(h2); if (FAILED(f->CreateSwapChain(dev, &e, &s2))) return 2; }
   auto alvoDe = [&](IDXGISwapChain* x) { ID3D11Texture2D* t = 0; x->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&t); ID3D11RenderTargetView* v = 0; dev->CreateRenderTargetView(t, 0, &v); return v; };
   ID3D11RenderTargetView *v = alvoDe(s), *v2 = s2 ? alvoDe(s2) : 0;
-  int refeita = 0;
+  int refeita = 0; HWND hm = 0; IDXGISwapChain* sm = 0; ID3D11RenderTargetView* vm = 0; bool menuFoi = false;
   std::vector<Q> qs; qs.reserve(2000000);
   const double tam[] = { 15, 25, 40, 80, 300 }; int qual = 0; double ini = agora(), prox = ini, trava = ini + 45000, seg2 = ini, aba = ini + 48000, volta = 0; long long n = 0; bool sai = false;
   while (!sai) {
@@ -45,6 +45,17 @@ int main(int argc, char** argv) {
     }
     if (cen == 2 && t >= aba) { HWND o = FindWindowW(L"HMOUTRA", 0); if (o) frente(o); volta = t + 1000; aba += 20000; }
     if (volta && t >= volta) { frente(h); volta = 0; }
+    if (cen == 7 && !menuFoi && t >= ini + 70000) {
+      menuFoi = true; hm = janela(L"HMMENU", L"Menu", 0, 0, 640, 360, WS_EX_TOPMOST | WS_EX_NOACTIVATE);
+      IDXGIDevice* g = 0; IDXGIAdapter* a = 0; IDXGIFactory* f = 0; dev->QueryInterface(__uuidof(IDXGIDevice), (void**)&g); g->GetAdapter(&a); a->GetParent(__uuidof(IDXGIFactory), (void**)&f);
+      auto e = desc(hm); if (FAILED(f->CreateSwapChain(dev, &e, &sm))) return 4; f->Release(); a->Release(); g->Release(); vm = alvoDe(sm);
+      while (agora() < ini + 100000) {
+        while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
+        if (GetForegroundWindow() != h) frente(h);
+        float c[4] = { 0.1f, 0.1f, 0.3f, 1 }; ctx->OMSetRenderTargets(1, &vm, 0); ctx->ClearRenderTargetView(vm, c); sm->Present(0, 0); Sleep(25);
+      }
+      ctx->ClearState(); vm->Release(); ctx->Flush(); sm->Release(); DestroyWindow(hm); prox = agora(); trava = prox + 7000;
+    }
     bool fora = GetForegroundWindow() != h; if (fora && !volta) frente(h);
     if (fora) Sleep(20);  // sem o foco, o CS2 desenha devagar
     float cor[4] = { (n % 120) / 120.0f, 0.2f, 0.4f, 1 }; ctx->OMSetRenderTargets(1, &v, 0); ctx->ClearRenderTargetView(v, cor);
